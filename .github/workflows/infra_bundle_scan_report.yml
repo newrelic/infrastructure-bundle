@@ -219,6 +219,8 @@ jobs:
           #   - Dedup GHSA aliases of CVEs via fix_key (comp+pkg+sev+fix)
           #     but never skip CVE-vs-CVE: multiple CVEs can share the same fix version
           sed -i 's|var/db/newrelic-infra/newrelic-integrations/bin/||g' combined-raw.txt
+          # Trivy names OS findings "<image>:<tag> (<os> <version>)" and Grype "<image> (OS)"; use one name so they merge
+          sed -i -E 's#^([^|/]*/)*([^/:| ]+):[^ (|]* ?\([a-z]+ ?[^)|]*\)#\2 (OS)#' combined-raw.txt
           grep " CVE-" combined-raw.txt > combined-sorted.txt 2>/dev/null || true
           grep -v " CVE-" combined-raw.txt >> combined-sorted.txt 2>/dev/null || true
           awk -F'|' '
@@ -464,12 +466,18 @@ jobs:
              # --- LOGIC: PER-INTEGRATION AGGREGATION ---
              # Oldest CRITICAL/HIGH age per integration comes from trivy-firstseen-report.txt
              # (Trivy-sourced only; Grype has no bearing on age tracking). Counts and severity mix
-             # come from raw-report.txt (Trivy + Grype + repo advisories combined).
-             FINDINGS_TABLE=$(awk -F'|' -v title=INTEGRATION -v col=1 -v basename=1 -v agefile=trivy-firstseen-report.txt -f .github/scripts/findings-table.awk raw-report.txt trivy-firstseen-report.txt)
+             # come from raw-report.txt (Trivy + Grype + repo advisories combined). The age file uses Trivy's
+             # names, so give OS targets the same "<image> (OS)" name as in raw-report.txt.
+             touch trivy-firstseen-report.txt
+             sed -E 's#^([^|/]*/)*([^/:| ]+):[^ (|]* ?\([a-z]+ ?[^)|]*\)#\2 (OS)#' trivy-firstseen-report.txt > trivy-firstseen-combined.txt
+             FINDINGS_TABLE=$(awk -F'|' -v title=INTEGRATION -v col=1 -v basename=1 -v maxchars=2600 -v agefile=trivy-firstseen-combined.txt -f .github/scripts/findings-table.awk raw-report.txt trivy-firstseen-combined.txt)
+             AGE_NOTE=""
+             if [ -s trivy-firstseen-combined.txt ]; then AGE_NOTE="; CR-AGE/HI-AGE = oldest days tracked in our scans, Trivy-sourced"; fi
 
              # --- CONSTRUCT DASHBOARD ---
-             {
-               echo "COMBINED_SLACK_MESSAGE<<EOF"
+             # Slack splits a message at about 4000 characters, which breaks the code blocks. Each table has a
+             # character budget, and the no-fix section goes out as a second message when it does not fit.
+             MAIN=$(
                echo -e "*🛡️ SECURITY SCAN REPORT* | \`$(date +'%Y-%m-%d')\`"
                echo -e "_Scanned by Trivy, Grype & GitHub repo advisories_"
                echo -e "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
@@ -479,20 +487,38 @@ jobs:
                echo -e "• *Medium:* 🟡 \`$MED_T\`  |  *Low:* 🔵 \`$LOW_T\`"
                echo -e "• *Other (Unknown/Negligible):* ⚪ \`$OTHER_T\`"
                echo -e "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-               echo -e "*🔎 FINDINGS BREAKDOWN:* _(OT = Unknown/Negligible severity; CR-AGE/HI-AGE = oldest days tracked in our scans, Trivy-sourced; worst first)_"
+               echo -e "*🔎 FINDINGS BREAKDOWN:* _(OT = Unknown/Negligible severity${AGE_NOTE}; worst first)_"
                echo -e "\`\`\`"
                echo "$FINDINGS_TABLE"
                echo -e "\`\`\`"
-               if [ -s unfixed-report.txt ]; then
-                 echo -e "\n*⏳ NO KNOWN FIX* _(not counted above)_"
+             )
+             UNFIXED=""
+             if [ -s unfixed-report.txt ]; then
+               UNFIXED=$(
+                 echo -e "*⏳ NO KNOWN FIX* _(not counted above)_"
                  echo -e "• *Critical:* 🔴 \`$(grep -c '| CRITICAL$' unfixed-report.txt || true)\`  |  *High:* 🟠 \`$(grep -c '| HIGH$' unfixed-report.txt || true)\`  |  *Medium:* 🟡 \`$(grep -c '| MEDIUM$' unfixed-report.txt || true)\`  |  *Low:* 🔵 \`$(grep -c '| LOW$' unfixed-report.txt || true)\`"
                  echo -e "\`\`\`"
-                 awk -F'|' -v title=PACKAGE -v col=2 -v heading=1 -f .github/scripts/findings-table.awk unfixed-report.txt
+                 awk -F'|' -v title=PACKAGE -v col=2 -v heading=1 -v maxchars=3000 -f .github/scripts/findings-table.awk unfixed-report.txt
                  echo -e "\`\`\`"
-               fi
+               )
+             fi
+             FOOTER=$(
                echo -e "🔗 _Please find the GitHub Actions workflow run for more details:_"
                echo -e "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+             )
+             SEPARATE=0
+             if [ -n "$UNFIXED" ] && [ $(( ${#MAIN} + ${#UNFIXED} + ${#FOOTER} )) -gt 3800 ]; then SEPARATE=1; fi
+             {
+               echo "COMBINED_SLACK_MESSAGE<<EOF"
+               printf '%s\n' "$MAIN"
+               if [ -n "$UNFIXED" ] && [ "$SEPARATE" = 0 ]; then printf '\n%s\n' "$UNFIXED"; fi
+               printf '%s\n' "$FOOTER"
                echo "EOF"
+               if [ "$SEPARATE" = 1 ]; then
+                 echo "UNFIXED_SLACK_MESSAGE<<EOF"
+                 printf '%s\n%s\n' "$UNFIXED" "$FOOTER"
+                 echo "EOF"
+               fi
              } >> $GITHUB_OUTPUT
           else
              echo "COMBINED_SLACK_MESSAGE=*✅ SECURITY SCAN PASSED (TRIVY & GRYPE)* - No issues with a fix available. Findings without a fix: $(wc -l < unfixed-report.txt | tr -d ' ')" >> $GITHUB_OUTPUT
@@ -542,6 +568,18 @@ jobs:
           payload: |
             {
               "text": ${{ toJSON(steps.format_combined_message.outputs.COMBINED_SLACK_MESSAGE) }}
+            }
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.COREINT_SLACK_TOKEN }}
+
+      - name: Send Slack notification (no known fix)
+        if: steps.format_combined_message.outputs.UNFIXED_SLACK_MESSAGE != ''
+        uses: slackapi/slack-github-action@v1.27.1
+        with:
+          channel-id: ${{ secrets.COREINT_SLACK_CHANNEL }}
+          payload: |
+            {
+              "text": ${{ toJSON(steps.format_combined_message.outputs.UNFIXED_SLACK_MESSAGE) }}
             }
         env:
           SLACK_BOT_TOKEN: ${{ secrets.COREINT_SLACK_TOKEN }}

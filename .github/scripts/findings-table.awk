@@ -1,10 +1,11 @@
-# Usage: awk -F'|' -v title=NAME -v col=1 [-v basename=1] [-v heading=1] [-v maxids=2] [-v agefile=ages.txt] -f findings-table.awk rows.txt [ages.txt]
+# Usage: awk -F'|' -v title=NAME -v col=1 [-v basename=1] [-v heading=1] [-v maxids=2] [-v maxchars=N] [-v agefile=ages.txt] -f findings-table.awk rows.txt [ages.txt]
 # Turns "x | x | id | SEVERITY | ..." rows into a Slack code-block table: one line per group (named by column col) with
 # severity counts and its worst ids, worst first. POSIX awk only (mawk, BSD awk).
 #   basename  keep the last path segment of the name (binary path -> integration)
 #   heading   column printed as a sub-heading above its groups when it has more than one value
 #   maxids    ids listed per group, then "+N more" (default 2)
-#   agefile   second input of "name|id|SEVERITY|days" rows; adds CR-AGE and HI-AGE (oldest CRITICAL/HIGH per group)
+#   maxchars  stop after about N characters of rows and count the rest (Slack splits messages near 4000)
+#   agefile   second input of "name|id|SEVERITY|days" rows; adds CR-AGE and HI-AGE (oldest CRITICAL/HIGH per group) when it has rows
 
 function trim(s) { gsub(/^ +| +$/, "", s); return s }
 function rank(sev) { return sev == "CRITICAL" ? 0 : sev == "HIGH" ? 1 : sev == "MEDIUM" ? 2 : sev == "LOW" ? 3 : 4 }
@@ -17,6 +18,7 @@ BEGIN {
 }
 
 agefile != "" && FILENAME == agefile {
+    has_age = 1
     key = trim($1); gsub(/ /, "", key)
     if (trim($3) == "CRITICAL" && (!(key in crit_age) || $4 + 0 > crit_age[key])) crit_age[key] = $4 + 0
     if (trim($3) == "HIGH" && (!(key in high_age) || $4 + 0 > high_age[key])) high_age[key] = $4 + 0
@@ -44,6 +46,7 @@ agefile != "" && FILENAME == agefile {
 END {
     if (n == 0) exit
     if (namew < length(title)) namew = length(title)
+    ages_on = (agefile != "" && has_age)
 
     # worst first (most critical, then high, ...), then by name; insertion sort, there are only a handful of groups
     for (i = 1; i <= n; i++) {
@@ -66,18 +69,21 @@ END {
         if (length(cell[g]) > idw) idw = length(cell[g])
     }
 
-    printf "ST  %-" namew "s | CR | HI | ME | LO | OT | TOT%s | CVEs\n", title, (agefile != "" ? " | CR-AGE | HI-AGE" : "")
-    print "--- " dashes(namew) " | -- | -- | -- | -- | -- | ---" (agefile != "" ? " | ------ | ------" : "") " | " dashes(idw)
+    printf "ST  %-" namew "s | CR | HI | ME | LO | OT | TOT%s | CVEs\n", title, (ages_on ? " | CR-AGE | HI-AGE" : "")
+    print "--- " dashes(namew) " | -- | -- | -- | -- | -- | ---" (ages_on ? " | ------ | ------" : "") " | " dashes(idw)
     for (i = 1; i <= n; i++) {
         g = order[i]
-        if (heads > 1 && head_of[g] != last_head) { print "[" head_of[g] "]"; last_head = head_of[g] }
         c0 = sev_count[g, 0] + 0; c1 = sev_count[g, 1] + 0; c2 = sev_count[g, 2] + 0; c3 = sev_count[g, 3] + 0; c4 = sev_count[g, 4] + 0
         icon = c0 ? "🔴" : c1 ? "🟠" : c2 ? "🟡" : c3 ? "🔵" : "⚪"
         ages = ""
-        if (agefile != "") {
+        if (ages_on) {
             key = name_of[g]; gsub(/ /, "", key)
             ages = sprintf(" | %6s | %6s", (key in crit_age) ? crit_age[key] : "-", (key in high_age) ? high_age[key] : "-")
         }
-        printf "%s  %-" namew "s | %2d | %2d | %2d | %2d | %2d | %3d%s | %s\n", icon, name_of[g], c0, c1, c2, c3, c4, count_of_group[g], ages, cell[g]
+        row = sprintf("%s  %-" namew "s | %2d | %2d | %2d | %2d | %2d | %3d%s | %s", icon, name_of[g], c0, c1, c2, c3, c4, count_of_group[g], ages, cell[g])
+        used += length(row) + 1
+        if (maxchars > 0 && used > maxchars) { printf "... and %d more, see the workflow run\n", n - i + 1; break }
+        if (heads > 1 && head_of[g] != last_head) { print "[" head_of[g] "]"; last_head = head_of[g] }
+        print row
     }
 }
