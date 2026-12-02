@@ -1,13 +1,10 @@
-# Usage: awk -F'|' -v title=INTEGRATION -v col=1 [-v basename=1] [-v heading=1] [-v max=15] [-v maxids=2] [-v agefile=ages.txt] -f findings-table.awk rows.txt [ages.txt]
-# Turns "x | x | id | SEVERITY | ..." rows into a monospace table for Slack: one line per group with its severity
-# counts and its worst finding ids. POSIX awk only (mawk, BSD awk).
-#   col      column that names the group (default 1)
-#   basename keep only the last path segment of the name, so binary paths become integration names
-#   heading  column printed as a sub-heading above its groups when it has more than one value, 0 for none (default)
-#   max      show only the worst <max> groups and count the rest, 0 for all (default)
-#   maxids   ids listed per group, worst first, then "+N more" (default 2)
-#   agefile  name of a second input with "name|id|SEVERITY|days" rows; adds CR-AGE and HI-AGE columns with the oldest
-#            CRITICAL and HIGH age per group (names there have no spaces, as in trivy-firstseen-report.txt)
+# Usage: awk -F'|' -v title=NAME -v col=1 [-v basename=1] [-v heading=1] [-v maxids=2] [-v agefile=ages.txt] -f findings-table.awk rows.txt [ages.txt]
+# Turns "x | x | id | SEVERITY | ..." rows into a Slack code-block table: one line per group (named by column col) with
+# severity counts and its worst ids, worst first. POSIX awk only (mawk, BSD awk).
+#   basename  keep the last path segment of the name (binary path -> integration)
+#   heading   column printed as a sub-heading above its groups when it has more than one value
+#   maxids    ids listed per group, then "+N more" (default 2)
+#   agefile   second input of "name|id|SEVERITY|days" rows; adds CR-AGE and HI-AGE (oldest CRITICAL/HIGH per group)
 
 function trim(s) { gsub(/^ +| +$/, "", s); return s }
 function rank(sev) { return sev == "CRITICAL" ? 0 : sev == "HIGH" ? 1 : sev == "MEDIUM" ? 2 : sev == "LOW" ? 3 : 4 }
@@ -56,10 +53,9 @@ END {
         while (j > 1 && sortkey[order[j - 1]] > sortkey[g]) { order[j] = order[j - 1]; j-- }
         order[j] = g
     }
-    shown = (max > 0 && n > max) ? max : n
 
     # the worst ids of each group, worst severity first, and how many were left out
-    for (i = 1; i <= shown; i++) {
+    for (i = 1; i <= n; i++) {
         g = order[i]
         all = ""
         for (r = 0; r <= 4; r++) all = all (all == "" || ids[g, r] == "" ? "" : " ") ids[g, r]
@@ -70,9 +66,9 @@ END {
         if (length(cell[g]) > idw) idw = length(cell[g])
     }
 
-    printf "ST  %-" namew "s | CR | HI | ME | LO | OT | TOT%s | CVEs\n", title, agefile != "" ? " | CR-AGE | HI-AGE" : ""
+    printf "ST  %-" namew "s | CR | HI | ME | LO | OT | TOT%s | CVEs\n", title, (agefile != "" ? " | CR-AGE | HI-AGE" : "")
     print "--- " dashes(namew) " | -- | -- | -- | -- | -- | ---" (agefile != "" ? " | ------ | ------" : "") " | " dashes(idw)
-    for (i = 1; i <= shown; i++) {
+    for (i = 1; i <= n; i++) {
         g = order[i]
         if (heads > 1 && head_of[g] != last_head) { print "[" head_of[g] "]"; last_head = head_of[g] }
         c0 = sev_count[g, 0] + 0; c1 = sev_count[g, 1] + 0; c2 = sev_count[g, 2] + 0; c3 = sev_count[g, 3] + 0; c4 = sev_count[g, 4] + 0
@@ -84,5 +80,4 @@ END {
         }
         printf "%s  %-" namew "s | %2d | %2d | %2d | %2d | %2d | %3d%s | %s\n", icon, name_of[g], c0, c1, c2, c3, c4, count_of_group[g], ages, cell[g]
     }
-    if (shown < n) printf "... and %d more, see the workflow run\n", n - shown
 }

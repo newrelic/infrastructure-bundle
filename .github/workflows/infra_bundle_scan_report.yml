@@ -112,14 +112,14 @@ jobs:
 
       - name: Install Grype
         id: grype-install
-        uses: anchore/scan-action/download-grype@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action/download-grype@v7.4.2
         with:
           cache-db: true
 
       # Grype scanning an image directly reports a Go advisory only when its vulnerable symbols are in the
       # binary. Scanning a syft SBOM matches Go modules by version, which is what customer scanners report.
       - name: Generate SBOM
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@v0.24.3
         with:
           image: "${{ env.DOCKER_IMAGE }}:${{ env.DOCKER_IMAGE_TAG }}"
           format: syft-json
@@ -150,7 +150,7 @@ jobs:
           TRIVY_SKIP_JAVA_DB_UPDATE: 'true'
 
       - name: Generate SBOM - k8s-events-forwarder
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@v0.24.3
         with:
           image: "docker.io/newrelic/k8s-events-forwarder:latest"
           format: syft-json
@@ -181,7 +181,7 @@ jobs:
           TRIVY_SKIP_JAVA_DB_UPDATE: 'true'
 
       - name: Generate SBOM - nri-forwarder
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@v0.24.3
         with:
           image: "docker.io/newrelic/nri-forwarder:latest"
           format: syft-json
@@ -198,9 +198,9 @@ jobs:
         continue-on-error: true
         timeout-minutes: 10
         run: |
-          python3 .github/scripts/repo-advisories.py repo-advisories.txt unfixed-repo-advisories.txt \
-            --sbom sbom-bundle.syft.json sbom-k8s-events.syft.json sbom-nri-forwarder.syft.json \
-            --grype grype-report.json grype-k8s-events-forwarder.json grype-nri-forwarder.json
+          python3 .github/scripts/repo_advisories.py repo-advisories.txt unfixed-repo-advisories.txt \
+            --sbom sbom-*.syft.json \
+            --grype grype-*.json
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -487,7 +487,7 @@ jobs:
                  echo -e "\n*⏳ NO KNOWN FIX* _(not counted above)_"
                  echo -e "• *Critical:* 🔴 \`$(grep -c '| CRITICAL$' unfixed-report.txt || true)\`  |  *High:* 🟠 \`$(grep -c '| HIGH$' unfixed-report.txt || true)\`  |  *Medium:* 🟡 \`$(grep -c '| MEDIUM$' unfixed-report.txt || true)\`  |  *Low:* 🔵 \`$(grep -c '| LOW$' unfixed-report.txt || true)\`"
                  echo -e "\`\`\`"
-                 awk -F'|' -v title=PACKAGE -v col=2 -v heading=1 -v max=15 -f .github/scripts/findings-table.awk unfixed-report.txt
+                 awk -F'|' -v title=PACKAGE -v col=2 -v heading=1 -f .github/scripts/findings-table.awk unfixed-report.txt
                  echo -e "\`\`\`"
                fi
                echo -e "🔗 _Please find the GitHub Actions workflow run for more details:_"

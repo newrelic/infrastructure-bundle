@@ -3,7 +3,7 @@
 # Scans a syft SBOM with Grype. Writes the fixable findings as "target | package | id | severity | fix" rows and
 # the findings that have no fix yet as "label | package version | id | severity" rows. The target is the binary or jar
 # that carries the package, or "<image-label> (OS)" for apk/deb/rpm packages, which belong to no integration.
-# The raw Grype JSON is kept next to <fixed-report.txt> as <name>.json for repo-advisories.py.
+# The raw Grype JSON is kept next to <fixed-report.txt> as <name>.json for repo_advisories.py.
 # GRYPE_CMD overrides the grype binary.
 set -euo pipefail
 sbom=$1 fixed=$2 unfixed=$3 label=$4

@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
-"""Usage: repo-advisories.py <fixed.txt> <unfixed.txt> --sbom <syft.json>... --grype <grype.json>...
+"""Usage: repo_advisories.py <fixed.txt> <unfixed.txt> --sbom <syft.json>... --grype <grype.json>...
 
-Some advisories are published on a project's own GitHub repo but never reach the global advisory feeds that
-Grype and Trivy read. For every Go module in the SBOMs that lives on GitHub, list the repo's published advisories
-and keep the ones that affect the shipped version: with a patch as "target | module | id | severity | fix" rows in
-<fixed.txt>, without one as "binary | module version | id | severity" rows in <unfixed.txt>. Vanity import paths
-such as go.opentelemetry.io/otel are resolved to their GitHub repo. Advisories Grype already reported for the same
-module (by any of its ids) are skipped. Needs the gh CLI and GH_TOKEN."""
+Lists advisories published on each Go module's own GitHub repo (vanity paths resolved via go-import) that affect the
+shipped version and that Grype has not already reported: patched ones to <fixed.txt>, unpatched to <unfixed.txt>.
+Needs the gh CLI and GH_TOKEN."""
 import argparse, json, operator, os, re, subprocess, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -18,7 +15,7 @@ def vkey(v):
     if not m:
         return None
     # a pre-release sorts before its release: (x, y, z, 0, pre) < (x, y, z, 1, "")
-    # ponytail: pre-release ids compare as strings (rc.10 < rc.2); fine for the few advisories on pre-releases
+    # ponytail: pre-release ids compare as strings (rc.10 < rc.2), revisit if an advisory range ends on an rc
     return (int(m[1]), int(m[2]), int(m[3] or 0), 0 if m[4] else 1, m[4] or "")
 
 def holds(v, op, bound):
