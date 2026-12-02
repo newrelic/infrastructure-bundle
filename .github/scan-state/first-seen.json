@@ -1,1 +1,4 @@
-{}
+{
+  "k8s-events-forwarder:latest(alpine3.24.4)|CVE-2026-124709": "2026-12-02",
+  "nri-forwarder:latest(alpine3.24.4)|CVE-2026-124709": "2026-12-02"
+}
