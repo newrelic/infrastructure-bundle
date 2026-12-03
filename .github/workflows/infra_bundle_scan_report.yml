@@ -112,7 +112,7 @@ jobs:
 
       - name: Install Grype
         id: grype-install
-        uses: anchore/scan-action/download-grype@v7.4.2
+        uses: anchore/scan-action/download-grype@v7.4.3
         with:
           cache-db: true
 
