@@ -1,4 +1,8 @@
 {
+  "k8s-events-forwarder:latest(alpine3.24.4)|CVE-2026-107494": "2026-12-03",
   "k8s-events-forwarder:latest(alpine3.24.4)|CVE-2026-124709": "2026-12-02",
-  "nri-forwarder:latest(alpine3.24.4)|CVE-2026-124709": "2026-12-02"
+  "k8s-events-forwarder:latest(alpine3.24.4)|CVE-2026-140044": "2026-12-03",
+  "nri-forwarder:latest(alpine3.24.4)|CVE-2026-107494": "2026-12-03",
+  "nri-forwarder:latest(alpine3.24.4)|CVE-2026-124709": "2026-12-02",
+  "nri-forwarder:latest(alpine3.24.4)|CVE-2026-140044": "2026-12-03"
 }
