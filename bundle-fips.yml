@@ -48,7 +48,7 @@ integrations:
   - name: nri-f5
     version: v2.11.8
   - name: nri-haproxy
-    version: v3.5.4
+    version: v3.5.5
   - name: nri-jmx
     version: v3.19.2
     testFiles:
