@@ -204,11 +204,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
+      # Go lists new security releases in its release notes before NVD and the Go advisory database describe them.
+      - name: Check Go toolchain versions
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python3 .github/scripts/go_toolchain.py go-toolchain.txt --sbom sbom-*.syft.json
+
       - name: Merge Reports
         run: |
           # Every report uses the format: Target | Pkg | CVE | Severity | Fixed
-          touch repo-advisories.txt unfixed-repo-advisories.txt
-          cat trivy-report.txt grype-report.txt trivy-k8s-events-forwarder.txt grype-k8s-events-forwarder.txt trivy-nri-forwarder.txt grype-nri-forwarder.txt repo-advisories.txt > combined-raw.txt
+          touch repo-advisories.txt unfixed-repo-advisories.txt go-toolchain.txt
+          cat trivy-report.txt grype-report.txt trivy-k8s-events-forwarder.txt grype-k8s-events-forwarder.txt trivy-nri-forwarder.txt grype-nri-forwarder.txt repo-advisories.txt go-toolchain.txt > combined-raw.txt
           # Findings without a fix, kept out of the totals
           cat grype-unfixed-*.txt unfixed-repo-advisories.txt | sort -u > unfixed-report.txt
           
@@ -552,6 +558,9 @@ jobs:
           echo ""
           echo "--- GitHub repo advisories (not in Grype) ---"
           cat repo-advisories.txt 2>/dev/null || echo "(no output)"
+          echo ""
+          echo "--- Go toolchain behind a security release ---"
+          cat go-toolchain.txt 2>/dev/null || echo "(no output)"
           echo ""
           echo "--- Grype: no fix available yet ---"
           cat unfixed-report.txt 2>/dev/null || echo "(no output)"
