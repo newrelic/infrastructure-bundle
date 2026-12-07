@@ -204,17 +204,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-      # Go lists new security releases in its release notes before NVD and the Go advisory database describe them.
-      - name: Check Go toolchain versions
+      # NVD and the Go advisory database describe new Go CVEs weeks after Go publishes them; the Go CNA's CVE records
+      # carry the affected Go versions right away.
+      - name: Check Go standard library CVEs
         continue-on-error: true
         timeout-minutes: 5
-        run: python3 .github/scripts/go_toolchain.py go-toolchain.txt --sbom sbom-*.syft.json
+        run: python3 .github/scripts/go_stdlib_cves.py go-stdlib-cves.txt --sbom sbom-*.syft.json
 
       - name: Merge Reports
         run: |
           # Every report uses the format: Target | Pkg | CVE | Severity | Fixed
-          touch repo-advisories.txt unfixed-repo-advisories.txt go-toolchain.txt
-          cat trivy-report.txt grype-report.txt trivy-k8s-events-forwarder.txt grype-k8s-events-forwarder.txt trivy-nri-forwarder.txt grype-nri-forwarder.txt repo-advisories.txt go-toolchain.txt > combined-raw.txt
+          touch repo-advisories.txt unfixed-repo-advisories.txt go-stdlib-cves.txt
+          cat trivy-report.txt grype-report.txt trivy-k8s-events-forwarder.txt grype-k8s-events-forwarder.txt trivy-nri-forwarder.txt grype-nri-forwarder.txt repo-advisories.txt go-stdlib-cves.txt > combined-raw.txt
           # Findings without a fix, kept out of the totals
           cat grype-unfixed-*.txt unfixed-repo-advisories.txt | sort -u > unfixed-report.txt
           
@@ -559,8 +560,8 @@ jobs:
           echo "--- GitHub repo advisories (not in Grype) ---"
           cat repo-advisories.txt 2>/dev/null || echo "(no output)"
           echo ""
-          echo "--- Go toolchain behind a security release ---"
-          cat go-toolchain.txt 2>/dev/null || echo "(no output)"
+          echo "--- Go standard library CVEs (from the Go CNA, not yet in Grype or Trivy data) ---"
+          cat go-stdlib-cves.txt 2>/dev/null || echo "(no output)"
           echo ""
           echo "--- Grype: no fix available yet ---"
           cat unfixed-report.txt 2>/dev/null || echo "(no output)"
