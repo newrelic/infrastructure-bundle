@@ -127,7 +127,7 @@ jobs:
           upload-artifact: false
 
       - name: Run Grype Scan
-        run: .github/scripts/grype-scan.sh sbom-bundle.syft.json grype-report.txt infrastructure-bundle
+        run: .github/scripts/grype-scan.sh sbom-bundle.syft.json grype-report.txt grype-unfixed-bundle.txt infrastructure-bundle
         env:
           GRYPE_CMD: ${{ steps.grype-install.outputs.cmd }}
 
@@ -158,7 +158,7 @@ jobs:
           upload-artifact: false
 
       - name: Run Grype Scan - k8s-events-forwarder
-        run: .github/scripts/grype-scan.sh sbom-k8s-events.syft.json grype-k8s-events-forwarder.txt k8s-events-forwarder
+        run: .github/scripts/grype-scan.sh sbom-k8s-events.syft.json grype-k8s-events-forwarder.txt grype-unfixed-k8s-events-forwarder.txt k8s-events-forwarder
         env:
           GRYPE_CMD: ${{ steps.grype-install.outputs.cmd }}
 
@@ -189,7 +189,7 @@ jobs:
           upload-artifact: false
 
       - name: Run Grype Scan - nri-forwarder
-        run: .github/scripts/grype-scan.sh sbom-nri-forwarder.syft.json grype-nri-forwarder.txt nri-forwarder
+        run: .github/scripts/grype-scan.sh sbom-nri-forwarder.syft.json grype-nri-forwarder.txt grype-unfixed-nri-forwarder.txt nri-forwarder
         env:
           GRYPE_CMD: ${{ steps.grype-install.outputs.cmd }}
 
@@ -198,7 +198,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 10
         run: |
-          python3 .github/scripts/repo_advisories.py repo-advisories.txt \
+          python3 .github/scripts/repo_advisories.py repo-advisories.txt unfixed-repo-advisories.txt \
             --sbom sbom-*.syft.json \
             --grype grype-*.json
         env:
@@ -214,8 +214,11 @@ jobs:
       - name: Merge Reports
         run: |
           # Every report uses the format: Target | Pkg | CVE | Severity | Fixed
-          touch repo-advisories.txt go-stdlib-cves.txt
+          touch repo-advisories.txt unfixed-repo-advisories.txt go-stdlib-cves.txt
           cat trivy-report.txt grype-report.txt trivy-k8s-events-forwarder.txt grype-k8s-events-forwarder.txt trivy-nri-forwarder.txt grype-nri-forwarder.txt repo-advisories.txt go-stdlib-cves.txt > combined-raw.txt
+          # Findings without a fix, kept out of the totals
+          cat grype-unfixed-*.txt unfixed-repo-advisories.txt | sort -u > unfixed-report.txt
+          
           # Clean up the paths and de-duplicate unique CVEs per integration
           # Strategy:
           #   - Pre-sort so CVE lines come before GHSA lines
@@ -479,8 +482,8 @@ jobs:
              if [ -s trivy-firstseen-combined.txt ]; then AGE_NOTE="; CR-AGE/HI-AGE = oldest days tracked in our scans, Trivy-sourced"; fi
 
              # --- CONSTRUCT DASHBOARD ---
-             # Slack splits a message at about 4000 characters, which breaks the code blocks, so the table has a
-             # character budget.
+             # Slack splits a message at about 4000 characters, which breaks the code blocks. Each table has a
+             # character budget, and the no-fix section goes out as a second message when it does not fit.
              MAIN=$(
                echo -e "*🛡️ SECURITY SCAN REPORT* | \`$(date +'%Y-%m-%d')\`"
                echo -e "_Scanned by Trivy, Grype & GitHub repo advisories_"
@@ -496,17 +499,36 @@ jobs:
                echo "$FINDINGS_TABLE"
                echo -e "\`\`\`"
              )
+             UNFIXED=""
+             if [ -s unfixed-report.txt ]; then
+               UNFIXED=$(
+                 echo -e "*⏳ NO KNOWN FIX* _(not counted above)_"
+                 echo -e "• *Critical:* 🔴 \`$(grep -c '| CRITICAL$' unfixed-report.txt || true)\`  |  *High:* 🟠 \`$(grep -c '| HIGH$' unfixed-report.txt || true)\`  |  *Medium:* 🟡 \`$(grep -c '| MEDIUM$' unfixed-report.txt || true)\`  |  *Low:* 🔵 \`$(grep -c '| LOW$' unfixed-report.txt || true)\`"
+                 echo -e "\`\`\`"
+                 awk -F'|' -v title=PACKAGE -v col=2 -v heading=1 -v maxchars=3000 -f .github/scripts/findings-table.awk unfixed-report.txt
+                 echo -e "\`\`\`"
+               )
+             fi
              FOOTER=$(
                echo -e "🔗 _Please find the GitHub Actions workflow run for more details:_"
                echo -e "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
              )
+             SEPARATE=0
+             if [ -n "$UNFIXED" ] && [ $(( ${#MAIN} + ${#UNFIXED} + ${#FOOTER} )) -gt 3800 ]; then SEPARATE=1; fi
              {
                echo "COMBINED_SLACK_MESSAGE<<EOF"
-               printf '%s\n%s\n' "$MAIN" "$FOOTER"
+               printf '%s\n' "$MAIN"
+               if [ -n "$UNFIXED" ] && [ "$SEPARATE" = 0 ]; then printf '\n%s\n' "$UNFIXED"; fi
+               printf '%s\n' "$FOOTER"
                echo "EOF"
+               if [ "$SEPARATE" = 1 ]; then
+                 echo "UNFIXED_SLACK_MESSAGE<<EOF"
+                 printf '%s\n%s\n' "$UNFIXED" "$FOOTER"
+                 echo "EOF"
+               fi
              } >> $GITHUB_OUTPUT
           else
-             echo "COMBINED_SLACK_MESSAGE=*✅ SECURITY SCAN PASSED (TRIVY & GRYPE)* - No issues detected." >> $GITHUB_OUTPUT
+             echo "COMBINED_SLACK_MESSAGE=*✅ SECURITY SCAN PASSED (TRIVY & GRYPE)* - No issues with a fix available. Findings without a fix: $(wc -l < unfixed-report.txt | tr -d ' ')" >> $GITHUB_OUTPUT
           fi
 
       - name: Display Report in Workflow Run
@@ -541,6 +563,9 @@ jobs:
           echo "--- Go standard library CVEs (from the Go CNA, not yet in Grype or Trivy data) ---"
           cat go-stdlib-cves.txt 2>/dev/null || echo "(no output)"
           echo ""
+          echo "--- Grype: no fix available yet ---"
+          cat unfixed-report.txt 2>/dev/null || echo "(no output)"
+          echo ""
           echo "--- Trivy: Aged CRITICAL/HIGH findings (days tracked in our scans) ---"
           cat trivy-firstseen-report.txt 2>/dev/null || echo "(no output)"
           echo ""
@@ -553,6 +578,18 @@ jobs:
           payload: |
             {
               "text": ${{ toJSON(steps.format_combined_message.outputs.COMBINED_SLACK_MESSAGE) }}
+            }
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.COREINT_SLACK_TOKEN }}
+
+      - name: Send Slack notification (no known fix)
+        if: steps.format_combined_message.outputs.UNFIXED_SLACK_MESSAGE != ''
+        uses: slackapi/slack-github-action@v1.27.1
+        with:
+          channel-id: ${{ secrets.COREINT_SLACK_CHANNEL }}
+          payload: |
+            {
+              "text": ${{ toJSON(steps.format_combined_message.outputs.UNFIXED_SLACK_MESSAGE) }}
             }
         env:
           SLACK_BOT_TOKEN: ${{ secrets.COREINT_SLACK_TOKEN }}

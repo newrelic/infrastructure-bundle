@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Usage: repo_advisories.py <out.txt> --sbom <syft.json>... --grype <grype.json>...
+"""Usage: repo_advisories.py <fixed.txt> <unfixed.txt> --sbom <syft.json>... --grype <grype.json>...
 
 Lists advisories published on each Go module's own GitHub repo (vanity paths resolved via go-import) that affect the
-shipped version, have a patched version and that Grype has not already reported. Needs the gh CLI and GH_TOKEN."""
-import argparse, json, operator, re, subprocess, sys, urllib.request
+shipped version and that Grype has not already reported: patched ones to <fixed.txt>, unpatched to <unfixed.txt>.
+Needs the gh CLI and GH_TOKEN."""
+import argparse, json, operator, os, re, subprocess, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 COMPARE = {">": operator.gt, ">=": operator.ge, "<": operator.lt, "<=": operator.le, "=": operator.eq}
@@ -73,7 +74,8 @@ def advisories(repo):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("out")
+    ap.add_argument("fixed_out")
+    ap.add_argument("unfixed_out")
     ap.add_argument("--sbom", nargs="+", required=True)
     ap.add_argument("--grype", nargs="*", default=[])
     a = ap.parse_args()
@@ -97,7 +99,7 @@ def main():
         repos = sorted({r for r in repo_of.values() if r})
         by_repo = dict(zip(repos, ex.map(advisories, repos)))
 
-    rows = set()
+    fixed, unfixed = set(), set()
     for (name, ver), paths in shipped_in.items():
         for adv in by_repo.get(repo_of[module_root(name)]) or []:
             if any((name, i) in known for i in {adv["ghsa_id"], adv.get("cve_id")} - {None}):
@@ -108,13 +110,17 @@ def main():
                 if (v.get("package") or {}).get("name") != name or not affected(ver, v.get("vulnerable_version_range")):
                     continue
                 fix = fix_for(ver, v.get("patched_versions"))
-                if fix:
-                    rows.update(f"{path} | {name} | {adv_id} | {sev} | {fix}" for path in paths)
+                for path in paths:
+                    if fix:
+                        fixed.add(f"{path} | {name} | {adv_id} | {sev} | {fix}")
+                    else:
+                        unfixed.add(f"{os.path.basename(path)} | {name} {ver} | {adv_id} | {sev}")
 
-    with open(a.out, "w") as f:
-        f.writelines(row + "\n" for row in sorted(rows))
+    for path, rows in ((a.fixed_out, fixed), (a.unfixed_out, unfixed)):
+        with open(path, "w") as f:
+            f.writelines(row + "\n" for row in sorted(rows))
     failed = sum(v is None for v in by_repo.values())
-    print(f"{len(repos)} repos checked ({failed} failed), {len(rows)} additional advisories")
+    print(f"{len(repos)} repos checked ({failed} failed), {len(fixed)} fixable and {len(unfixed)} unfixed additional advisories")
 
 if __name__ == "__main__":
     main()
