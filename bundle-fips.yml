@@ -50,7 +50,7 @@ integrations:
   - name: nri-haproxy
     version: v3.5.5
   - name: nri-jmx
-    version: v3.19.2
+    version: v3.19.3
     testFiles:
       - /opt/newrelic-infra/newrelic-integrations/bin/nri-jmx
   - name: nri-kafka
