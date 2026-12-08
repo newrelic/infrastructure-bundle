@@ -42,7 +42,7 @@ integrations:
   - name: nri-consul
     version: v2.12.1
   - name: nri-couchbase
-    version: v2.12.1
+    version: v2.14.0
   - name: nri-elasticsearch
     version: v6.4.4
   - name: nri-f5
