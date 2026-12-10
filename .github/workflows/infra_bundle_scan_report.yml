@@ -562,7 +562,7 @@ jobs:
           echo "=========================================="
 
       - name: Send Slack notification (Trivy, Grype & Age)
-        uses: slackapi/slack-github-action@v1.27.1
+        uses: slackapi/slack-github-action@v4.1.0
         with:
           channel-id: ${{ secrets.COREINT_SLACK_CHANNEL }}
           payload: |
@@ -574,7 +574,7 @@ jobs:
 
       - name: Send Slack notification (no known fix)
         if: steps.format_combined_message.outputs.UNFIXED_SLACK_MESSAGE != ''
-        uses: slackapi/slack-github-action@v1.27.1
+        uses: slackapi/slack-github-action@v4.1.0
         with:
           channel-id: ${{ secrets.COREINT_SLACK_CHANNEL }}
           payload: |
