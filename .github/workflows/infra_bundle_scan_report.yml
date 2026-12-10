@@ -204,8 +204,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-      # NVD and the Go advisory database describe new Go CVEs weeks after Go publishes them; the Go CNA's CVE records
-      # carry the affected Go versions right away.
+      # New Go CVEs the advisory databases do not list yet; see go_stdlib_cves.py.
       - name: Check Go standard library CVEs
         continue-on-error: true
         timeout-minutes: 5
@@ -560,7 +559,7 @@ jobs:
           echo "--- GitHub repo advisories (not in Grype) ---"
           cat repo-advisories.txt 2>/dev/null || echo "(no output)"
           echo ""
-          echo "--- Go standard library CVEs (from the Go CNA, not yet in Grype or Trivy data) ---"
+          echo "--- Go standard library CVEs (Go CNA records; may duplicate Grype/Trivy) ---"
           cat go-stdlib-cves.txt 2>/dev/null || echo "(no output)"
           echo ""
           echo "--- Grype: no fix available yet ---"
