@@ -204,11 +204,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
+      # New Go CVEs the advisory databases do not list yet; see go_stdlib_cves.py.
+      - name: Check Go standard library CVEs
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python3 .github/scripts/go_stdlib_cves.py go-stdlib-cves.txt --sbom sbom-*.syft.json
+
       - name: Merge Reports
         run: |
           # Every report uses the format: Target | Pkg | CVE | Severity | Fixed
-          touch repo-advisories.txt unfixed-repo-advisories.txt
-          cat trivy-report.txt grype-report.txt trivy-k8s-events-forwarder.txt grype-k8s-events-forwarder.txt trivy-nri-forwarder.txt grype-nri-forwarder.txt repo-advisories.txt > combined-raw.txt
+          touch repo-advisories.txt unfixed-repo-advisories.txt go-stdlib-cves.txt
+          cat trivy-report.txt grype-report.txt trivy-k8s-events-forwarder.txt grype-k8s-events-forwarder.txt trivy-nri-forwarder.txt grype-nri-forwarder.txt repo-advisories.txt go-stdlib-cves.txt > combined-raw.txt
           # Findings without a fix, kept out of the totals
           cat grype-unfixed-*.txt unfixed-repo-advisories.txt | sort -u > unfixed-report.txt
           
@@ -479,7 +485,7 @@ jobs:
              # character budget, and the no-fix section goes out as a second message when it does not fit.
              MAIN=$(
                echo -e "*🛡️ SECURITY SCAN REPORT* | \`$(date +'%Y-%m-%d')\`"
-               echo -e "_Scanned by Trivy, Grype & GitHub repo advisories_"
+               echo -e "_Scanned by Trivy, Grype, GitHub repo advisories & Go CNA records_"
                echo -e "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
                echo -e "*📊 OVERALL POSTURE*"
                echo -e "• *Total Issues:* \`$TOTAL_CVE_COUNT\` findings across \`$UNIQUE_INT_COUNT\` components"
@@ -552,6 +558,9 @@ jobs:
           echo ""
           echo "--- GitHub repo advisories (not in Grype) ---"
           cat repo-advisories.txt 2>/dev/null || echo "(no output)"
+          echo ""
+          echo "--- Go standard library CVEs (Go CNA records; may duplicate Grype/Trivy) ---"
+          cat go-stdlib-cves.txt 2>/dev/null || echo "(no output)"
           echo ""
           echo "--- Grype: no fix available yet ---"
           cat unfixed-report.txt 2>/dev/null || echo "(no output)"

@@ -16,8 +16,11 @@ jq '(.artifacts[] | select(.type == "java-archive" and .metadata.pomProperties.g
       cpe: "cpe:2.3:a:\($p.groupId):\($p.artifactId):\(.version):*:*:*:*:maven:*:*"}])' \
   "$sbom" > "$sbom.maven"
 
-# --by-cve reports the CVE id when an advisory has one, so the same issue has the id Trivy uses and merges with it
-GRYPE_MATCH_JAVA_USING_CPES=true "${GRYPE_CMD:-grype}" "sbom:$sbom.maven" -o json -q --by-cve > "$raw"
+# --by-cve reports the CVE id when an advisory has one, so the same issue has the id Trivy uses and merges with it.
+# The Go advisory DB lags behind new Go security releases, so also match the standard library by NVD CPE (it flags
+# binaries built with an affected Go version). NVD adds its CPE data weeks late, so go_stdlib_cves.py covers the newest.
+GRYPE_MATCH_JAVA_USING_CPES=true GRYPE_MATCH_GOLANG_ALWAYS_USE_CPE_FOR_STDLIB=true \
+  "${GRYPE_CMD:-grype}" "sbom:$sbom.maven" -o json -q --by-cve > "$raw"
 
 jq -r --arg label "$label" '.matches[] | select(.vulnerability.fix.state == "fixed")
   | "\(if .artifact.type | IN("apk", "deb", "rpm") then "\($label) (OS)" else .artifact.locations[0].path end) | \(.artifact.name) | \(.vulnerability.id) | \(.vulnerability.severity | ascii_upcase) | \(.vulnerability.fix.versions[0] // "n/a")"' "$raw" > "$fixed"
