@@ -9,6 +9,11 @@ Unreleased section should follow [Release Toolkit](https://github.com/newrelic/r
 
 ## Unreleased
 
+## v3.6.9 - 2026-12-16
+
+### ⛓️ Dependencies
+- Updated newrelic/infrastructure to v2.3.0 - [Changelog 🔗](https://github.com/newrelic/infrastructure-agent/releases/tag/2.3.0)
+
 ## v3.6.5 - 2026-11-24
 
 ### ⛓️ Dependencies
