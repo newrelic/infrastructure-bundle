@@ -58,15 +58,15 @@ integrations:
   - name: nri-memcached
     version: v2.9.8
   - name: nri-mongodb
-    version: v2.16.0
+    version: v2.17.0
   - name: nri-mysql
     version: v1.27.1
   - name: nri-nagios
     version: v2.13.9
   - name: nri-nginx
-    version: v3.9.4
+    version: v3.9.5
   - name: nri-postgresql
-    version: v2.33.0
+    version: v2.34.0
   - name: nri-rabbitmq
     version: v2.17.8
   - name: nri-redis
@@ -87,4 +87,4 @@ integrations:
     testFiles:
       - /var/db/newrelic-infra/nri-discovery-kubernetes
   - name: nri-mssql
-    version: v2.42.0
+    version: v2.43.0

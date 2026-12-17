@@ -9,6 +9,12 @@ Unreleased section should follow [Release Toolkit](https://github.com/newrelic/r
 
 ## Unreleased
 
+### dependency
+- Updated newrelic/nri-mongodb to v2.17.0 - [Changelog 🔗](https://github.com/newrelic/nri-mongodb/releases/tag/v2.17.0)
+- Updated newrelic/nri-postgresql to v2.34.0 - [Changelog 🔗](https://github.com/newrelic/nri-postgresql/releases/tag/v2.34.0)
+- Updated newrelic/nri-nginx to v3.9.5 - [Changelog 🔗](https://github.com/newrelic/nri-nginx/releases/tag/v3.9.5)
+- Updated newrelic/nri-mssql to v2.43.0 - [Changelog 🔗](https://github.com/newrelic/nri-mssql/releases/tag/v2.43.0)
+
 ## v3.6.10 - 2026-12-17
 
 ### ⛓️ Dependencies
