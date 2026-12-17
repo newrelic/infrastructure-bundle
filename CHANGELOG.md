@@ -10,6 +10,7 @@ Unreleased section should follow [Release Toolkit](https://github.com/newrelic/r
 ## Unreleased
 
 ### dependency
+- Updated newrelic/nri-f5 to v2.11.10 - [Changelog 🔗](https://github.com/newrelic/nri-f5/releases/tag/v2.11.10)
 - Updated newrelic/nri-mongodb to v2.17.0 - [Changelog 🔗](https://github.com/newrelic/nri-mongodb/releases/tag/v2.17.0)
 - Updated newrelic/nri-postgresql to v2.34.0 - [Changelog 🔗](https://github.com/newrelic/nri-postgresql/releases/tag/v2.34.0)
 - Updated newrelic/nri-nginx to v3.9.5 - [Changelog 🔗](https://github.com/newrelic/nri-nginx/releases/tag/v3.9.5)
