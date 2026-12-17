@@ -9,6 +9,11 @@ Unreleased section should follow [Release Toolkit](https://github.com/newrelic/r
 
 ## Unreleased
 
+## v3.6.10 - 2026-12-17
+
+### ⛓️ Dependencies
+- Updated newrelic/nri-nagios to v2.13.9 - [Changelog 🔗](https://github.com/newrelic/nri-nagios/releases/tag/v2.13.9)
+
 ## v3.6.9 - 2026-12-16
 
 ### ⛓️ Dependencies
