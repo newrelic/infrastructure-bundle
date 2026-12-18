@@ -68,7 +68,7 @@ integrations:
   - name: nri-postgresql
     version: v2.34.0
   - name: nri-rabbitmq
-    version: v2.17.8
+    version: v2.17.9
   - name: nri-redis
     version: v1.16.3
   - name: nrjmx
