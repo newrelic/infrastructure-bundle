@@ -1,4 +1,5 @@
 {
+  "k8s-events-forwarder:latest(alpine3.25.0)|CVE-2026-124747": "2026-12-19",
   "newrelic-infra-ctl|CVE-2026-97044": "2026-12-17",
   "newrelic-infra-ctl|CVE-2026-97047": "2026-12-17",
   "newrelic-infra|CVE-2026-97044": "2026-12-17",
@@ -23,6 +24,7 @@
   "nri-discovery-kubernetes|CVE-2026-97047": "2026-12-17",
   "nri-flex|CVE-2026-97044": "2026-12-17",
   "nri-flex|CVE-2026-97047": "2026-12-17",
+  "nri-forwarder:latest(alpine3.25.0)|CVE-2026-124747": "2026-12-19",
   "nri-jmx|CVE-2026-97044": "2026-12-17",
   "nri-jmx|CVE-2026-97047": "2026-12-17",
   "nri-jmx|CVE-2026-97048": "2026-12-17",
