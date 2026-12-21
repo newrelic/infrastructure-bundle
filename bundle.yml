@@ -60,7 +60,7 @@ integrations:
   - name: nri-mongodb
     version: v2.17.0
   - name: nri-mysql
-    version: v1.27.1
+    version: v1.27.3
   - name: nri-nagios
     version: v2.13.9
   - name: nri-nginx
