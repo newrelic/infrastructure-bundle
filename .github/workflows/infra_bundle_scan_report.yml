@@ -119,7 +119,7 @@ jobs:
       # Grype scanning an image directly reports a Go advisory only when its vulnerable symbols are in the
       # binary. Scanning a syft SBOM matches Go modules by version, which is what customer scanners report.
       - name: Generate SBOM
-        uses: anchore/sbom-action@v0.24.3
+        uses: anchore/sbom-action@v0.24.4
         with:
           image: "${{ env.DOCKER_IMAGE }}:${{ env.DOCKER_IMAGE_TAG }}"
           format: syft-json
@@ -150,7 +150,7 @@ jobs:
           TRIVY_SKIP_JAVA_DB_UPDATE: 'true'
 
       - name: Generate SBOM - k8s-events-forwarder
-        uses: anchore/sbom-action@v0.24.3
+        uses: anchore/sbom-action@v0.24.4
         with:
           image: "docker.io/newrelic/k8s-events-forwarder:latest"
           format: syft-json
@@ -181,7 +181,7 @@ jobs:
           TRIVY_SKIP_JAVA_DB_UPDATE: 'true'
 
       - name: Generate SBOM - nri-forwarder
-        uses: anchore/sbom-action@v0.24.3
+        uses: anchore/sbom-action@v0.24.4
         with:
           image: "docker.io/newrelic/nri-forwarder:latest"
           format: syft-json
