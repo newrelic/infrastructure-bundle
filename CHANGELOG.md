@@ -9,6 +9,9 @@ Unreleased section should follow [Release Toolkit](https://github.com/newrelic/r
 
 ## Unreleased
 
+### dependency
+- Updated newrelic/nri-f5 to v2.11.10 - [Changelog 🔗](https://github.com/newrelic/nri-f5/releases/tag/v2.11.10)
+
 ## v3.6.10 - 2026-12-17
 
 ### ⛓️ Dependencies
