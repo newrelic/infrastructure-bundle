@@ -38,9 +38,19 @@ def affected(version, rng):
         ranges.append(cur)
     return any(all(holds(v, op, bound) for op, bound in r) for r in ranges)
 
+def patch_list(patched):
+    return [p.strip().lstrip(">= ").strip() for p in (patched or "").split(",") if p.strip()]
+
+def is_patched(version, patched):
+    """True when the shipped version has a fix: patched_versions lists one fix per release line, so an open range
+    such as ">= 2.0.4" still matches releases past their own line's fix."""
+    shipped = vkey(version)
+    keys = [k for p in patch_list(patched) if (k := vkey(p))]
+    return bool(shipped and keys and (shipped >= max(keys) or any(k[:2] == shipped[:2] and shipped >= k for k in keys)))
+
 def fix_for(version, patched):
     """Smallest patched version above the shipped one (patched_versions lists one fix per release line); None if unpatched."""
-    cands = [p.strip().lstrip(">= ").strip() for p in (patched or "").split(",") if p.strip()]
+    cands = patch_list(patched)
     shipped = vkey(version)
     above = sorted((k, c) for c in cands if (k := vkey(c)) and shipped and k > shipped)
     return above[0][1] if above else (cands[0] if cands else None)
@@ -108,6 +118,8 @@ def main():
             sev = (adv.get("severity") or "unknown").upper()
             for v in adv.get("vulnerabilities") or []:
                 if (v.get("package") or {}).get("name") != name or not affected(ver, v.get("vulnerable_version_range")):
+                    continue
+                if is_patched(ver, v.get("patched_versions")):
                     continue
                 fix = fix_for(ver, v.get("patched_versions"))
                 for path in paths:
